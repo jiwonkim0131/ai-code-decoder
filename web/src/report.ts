@@ -286,17 +286,17 @@ export function buildHtml(data: ReportData): string {
 `;
 }
 
-// 서비스(styles.css)와 같은 색 토큰. 인쇄할 때는 밝은 종이 톤으로 바꾼다.
+// 서비스(styles.css)와 같은 레트로 라벤더 색 토큰.
 const REPORT_CSS = `
 :root {
-  color-scheme: dark;
-  --bg: #0d1015; --surface: #141920; --surface-2: #1a2029; --editor: #0a0c10;
-  --line: #252d38; --line-strong: #344050;
-  --text: #d8dee7; --muted: #8a95a5; --faint: #5c6675;
-  --accent: #5cb3ff; --accent-soft: rgba(92,179,255,.12);
-  --green: #4fd18b; --green-soft: rgba(79,209,139,.12);
-  --amber: #f0b54a; --amber-soft: rgba(240,181,74,.12);
-  --red: #ff6b6b; --red-soft: rgba(255,107,107,.12);
+  color-scheme: light;
+  --bg: #f8f7fb; --surface: #fff; --surface-2: #f0edf8; --editor: #fcfbff;
+  --line: #e5e1ef; --line-strong: #d4cde3;
+  --text: #292a3b; --muted: #77758a; --faint: #9996a8;
+  --accent: #7463d9; --accent-soft: rgba(116,99,217,.13);
+  --green: #4f805f; --green-soft: rgba(79,128,95,.12);
+  --amber: #9a6d28; --amber-soft: rgba(198,150,69,.14);
+  --red: #b84d5c; --red-soft: rgba(184,77,92,.12);
   --sans: "IBM Plex Sans KR", system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -382,8 +382,8 @@ tr.this { background: var(--accent-soft); }
   .compare { grid-template-columns: 1fr; }
 }
 @media print {
-  :root { color-scheme: light; --bg: #fff; --surface: #fff; --surface-2: #f6f8fa; --editor: #f6f8fa; --line: #d8dee4; --line-strong: #c4ccd5;
-    --text: #1f2328; --muted: #57606a; --faint: #6e7781; --accent: #0969da; --green: #1a7f37; --amber: #9a6700; --red: #cf222e; }
+  :root { --bg: #fff; --surface: #fff; --surface-2: #f6f4fb; --editor: #f6f4fb; --line: #e2deea; --line-strong: #d4cde3;
+    --text: #292a3b; --muted: #69677b; --faint: #858295; --accent: #6554c5; --green: #3d704d; --amber: #895d1b; --red: #a64251; }
   .report { padding: 0; }
   .card, .summary { break-inside: avoid; }
 }
