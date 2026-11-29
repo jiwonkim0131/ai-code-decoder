@@ -23,12 +23,26 @@ import {
 import { Select } from "./components/Select";
 import { formatPasted, INDENT, leadingSpaces, nextIndent, reindent } from "./editing";
 import { buildHtml, buildMarkdown, formatLines, reportFileName, type ReportData } from "./report";
-import tourInput from "./assets/tour/1-input.jpg";
-import tourUnderstand from "./assets/tour/2-understand.jpg";
-import tourChoose from "./assets/tour/3-choose.jpg";
-import tourCompare from "./assets/tour/4-compare.jpg";
-import tourApply from "./assets/tour/5-apply.jpg";
-import tourSummary from "./assets/tour/6-summary.jpg";
+import tourInput from "./assets/tour/new-01.jpg";
+import tourUnderstand from "./assets/tour/new-02.jpg";
+import tourChoose from "./assets/tour/new-03.jpg";
+import tourCompare from "./assets/tour/new-04.jpg";
+import tourApply from "./assets/tour/new-05.jpg";
+import tourSummary from "./assets/tour/new-06.jpg";
+import { StudyOverview } from "./StudyOverview";
+import {
+  addActiveSeconds,
+  clearLegacyStudyRecords,
+  createStudyRecord,
+  deleteStudyRecords,
+  exportStudyRecords,
+  fetchStudyRecords,
+  normalizeStudyRecords,
+  readLegacyStudyRecords,
+  saveStudyRecord,
+  type StudyHistoryAvailability,
+  type StudyRecord,
+} from "./studyHistory";
 
 type Stage = 0 | 1 | 2 | 3 | 4 | 5;
 type ConstraintWork = {
@@ -100,6 +114,18 @@ export default function App() {
   const [applied, setApplied] = useState<Partial<Record<string, ConstraintWork>>>({});
   const [restartDialog, setRestartDialog] = useState(false);
   const [report, setReport] = useState<ReportData | null>(null);
+  const [studyRecords, setStudyRecords] = useState<StudyRecord[]>([]);
+  const studyRecordsRef = useRef(studyRecords);
+  const historyReadyRef = useRef(false);
+  const historyAvailableRef = useRef(false);
+  const historyWriteQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const [historyStorage, setHistoryStorage] = useState<StudyHistoryAvailability & { error: string | null; loading: boolean }>({
+    available: false, path: null, records: [], error: null, loading: true,
+  });
+  const [activeStudyId, setActiveStudyId] = useState<string | null>(null);
+  const activeStudyIdRef = useRef<string | null>(null);
+  const flushActiveTimeRef = useRef<() => void>(() => {});
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<{ error: ApiError; retry: () => void } | null>(null);
@@ -142,9 +168,144 @@ export default function App() {
   const go = (next: Stage) => {
     setStage(next);
     setReached((r) => (next > r ? next : r));
+    const id = activeStudyIdRef.current;
+    if (id) {
+      updateStudyRecord(id, (record) => ({ ...record, stage: Math.max(record.stage, next + 1), updatedAt: new Date().toISOString() }));
+    }
     setError(null);
     setShowHint(false);
   };
+
+  const persistStudyRecord = (record: StudyRecord) => {
+    if (!historyReadyRef.current || !historyAvailableRef.current) return;
+    historyWriteQueueRef.current = historyWriteQueueRef.current.catch(() => {}).then(async () => {
+      const response = await saveStudyRecord(record);
+      historyAvailableRef.current = response.available;
+      setHistoryStorage((current) => ({ ...current, available: response.available, path: response.path, error: response.available ? null : "로컬 파일 저장소를 사용할 수 없어요.", loading: false }));
+    }).catch((error: unknown) => {
+      setHistoryStorage((current) => ({ ...current, error: error instanceof Error ? error.message : "학습 기록을 저장하지 못했어요.", loading: false }));
+    });
+  };
+
+  const updateStudyRecord = (id: string, update: (record: StudyRecord) => StudyRecord) => {
+    const records = studyRecordsRef.current.map((record) => record.id === id ? update(record) : record);
+    studyRecordsRef.current = records;
+    setStudyRecords(records);
+    const updated = records.find((record) => record.id === id);
+    if (updated) persistStudyRecord(updated);
+  };
+
+  const setActiveStudy = (id: string | null) => {
+    activeStudyIdRef.current = id;
+    setActiveStudyId(id);
+  };
+
+  useEffect(() => {
+    let mounted = true;
+    const loadHistory = async () => {
+      try {
+        const response = await fetchStudyRecords();
+        if (!mounted) return;
+        const legacy = response.available ? readLegacyStudyRecords() : [];
+        const saved = normalizeStudyRecords(response.records);
+        const mergedById = new Map<string, StudyRecord>();
+        for (const record of [...saved, ...legacy, ...studyRecordsRef.current]) {
+          const previous = mergedById.get(record.id);
+          if (!previous || Date.parse(record.updatedAt) >= Date.parse(previous.updatedAt)) mergedById.set(record.id, record);
+        }
+        const merged = [...mergedById.values()].sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)).slice(0, 100);
+        studyRecordsRef.current = merged;
+        setStudyRecords(merged);
+        historyAvailableRef.current = response.available;
+        historyReadyRef.current = true;
+        setHistoryStorage({ ...response, error: response.available ? null : "로컬 실행에서만 파일 저장을 사용할 수 있어요.", loading: false });
+
+        const originalById = new Map(response.records.map((record) => [record.id, record]));
+        const changedRecords = merged.filter((record) => JSON.stringify(record) !== JSON.stringify(originalById.get(record.id)));
+        if (response.available && changedRecords.length > 0) {
+          try {
+            let written = response;
+            for (const record of changedRecords) written = await saveStudyRecord(record);
+            if (legacy.length > 0) clearLegacyStudyRecords();
+            setHistoryStorage({ ...written, error: null, loading: false });
+          } catch (error) {
+            setHistoryStorage((current) => ({ ...current, error: error instanceof Error ? error.message : "학습 기록을 옮기지 못했어요.", loading: false }));
+          }
+        }
+      } catch (error) {
+        if (!mounted) return;
+        historyAvailableRef.current = false;
+        historyReadyRef.current = true;
+        setHistoryStorage({ available: false, path: null, records: [], error: error instanceof Error ? error.message : "로컬 파일 저장소에 연결하지 못했어요.", loading: false });
+      }
+    };
+    void loadHistory();
+    return () => { mounted = false; };
+  }, []);
+
+  const finishActiveStudy = (status: "completed" | "interrupted") => {
+    const id = activeStudyIdRef.current;
+    if (!id) return;
+    flushActiveTimeRef.current();
+    const now = new Date().toISOString();
+    updateStudyRecord(id, (record) => ({
+      ...record,
+      status,
+      stage: status === "completed" ? 6 : record.stage,
+      completedAt: status === "completed" ? now : null,
+      updatedAt: now,
+    }));
+    if (status === "interrupted") setActiveStudy(null);
+  };
+
+  useEffect(() => {
+    if (!activeStudyId) {
+      flushActiveTimeRef.current = () => {};
+      return;
+    }
+    let lastTick = Date.now();
+    const flush = (allowHidden = false) => {
+      const now = Date.now();
+      if (allowHidden || document.visibilityState === "visible") {
+        const seconds = Math.floor((now - lastTick) / 1000);
+        if (seconds > 0) updateStudyRecord(activeStudyId, (record) => addActiveSeconds(record, seconds, new Date(now)));
+      }
+      lastTick = now;
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flush(true);
+      else lastTick = Date.now();
+    };
+    const onPageHide = () => flush(true);
+    flushActiveTimeRef.current = () => flush(true);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") flush();
+      else lastTick = Date.now();
+    }, 5000);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      flush(true);
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", onPageHide);
+      flushActiveTimeRef.current = () => {};
+    };
+  }, [activeStudyId]);
+
+  // 현재 세션의 입력과 화면 상태, AI 응답을 변경할 때마다 기록 파일에 저장한다.
+  useEffect(() => {
+    const id = activeStudyIdRef.current;
+    if (!id || !analysis || !historyReadyRef.current || !historyAvailableRef.current) return;
+    const snapshot = {
+      code, question, focusLines, stage, reached, analysis, selectedStep, dpIndex, choice, reason,
+      verdicts, constraintList, constraintId, applied,
+      summary: report?.summary ?? null,
+      summaryCreatedAt: report?.createdAt.toISOString() ?? null,
+    };
+    updateStudyRecord(id, (record) => ({ ...record, stage: Math.max(record.stage, stage + 1), snapshot, updatedAt: new Date().toISOString() }));
+    if (stage === 5 && report) setActiveStudy(null);
+  }, [analysis, code, question, focusLines, stage, reached, selectedStep, dpIndex, choice, reason, verdicts, constraintList, constraintId, applied, report]);
 
   async function run<T>(label: string, task: () => Promise<T>, retry: () => void): Promise<T | null> {
     setLoading(label);
@@ -205,6 +366,12 @@ export default function App() {
       () => analyze(source),
     );
     if (!result) return;
+    const session = createStudyRecord(language_.name, level);
+    setActiveStudy(session.id);
+    const records = [session, ...studyRecordsRef.current].slice(0, 100);
+    studyRecordsRef.current = records;
+    setStudyRecords(records);
+    persistStudyRecord(session);
     setAnalysis(result);
     loadConstraints(source, result.steps);
     setVerdicts({});
@@ -337,6 +504,7 @@ export default function App() {
     );
     if (!summary) return;
     setReport({ createdAt: new Date(), languageName: language_.name, code, analysis, decisions, applications, summary });
+    finishActiveStudy("completed");
     go(5);
   };
 
@@ -354,6 +522,7 @@ export default function App() {
 
   const restart = () => {
     setRestartDialog(false);
+    finishActiveStudy("interrupted");
     setCode("");
     setFocusLines([]);
     setQuestion("");
@@ -368,6 +537,52 @@ export default function App() {
     go(0);
   };
 
+  const resumeStudy = (record: StudyRecord) => {
+    const saved = record.snapshot;
+    if (!saved) return;
+    constraintsRequest.current++;
+    setCode(saved.code);
+    setQuestion(saved.question);
+    setFocusLines(saved.focusLines);
+    setLanguage("python");
+    setLevel(record.level);
+    setAnalysis(saved.analysis);
+    setSelectedStep(saved.selectedStep);
+    setDpIndex(saved.dpIndex);
+    setChoice(saved.choice);
+    setReason(saved.reason);
+    setVerdicts(saved.verdicts);
+    setConstraintList(saved.constraintList);
+    if (saved.constraintList === null) loadConstraints(saved.code, saved.analysis.steps);
+    setConstraintId(saved.constraintId);
+    setApplied(saved.applied);
+    setReached(saved.reached as Stage);
+    setStage(saved.stage as Stage);
+    if (saved.summary) {
+      const decisions = saved.analysis.decisionPoints.flatMap((dp) => saved.verdicts[dp.id] ? [{ dp, verdict: saved.verdicts[dp.id] }] : []);
+      const applications = (saved.constraintList ?? []).flatMap((constraint) => {
+        const work = saved.applied[constraint.id];
+        return work ? [{ constraint, scenario: work.scenario, answer: work.answer, feedback: work.feedback, modelAnswer: work.modelAnswer }] : [];
+      });
+      setReport({
+        createdAt: new Date(saved.summaryCreatedAt ?? record.updatedAt),
+        languageName: record.language,
+        code: saved.code,
+        analysis: saved.analysis,
+        decisions,
+        applications,
+        summary: saved.summary,
+      });
+    } else setReport(null);
+    if (record.status === "completed") setActiveStudy(null);
+    else {
+      setActiveStudy(record.id);
+      updateStudyRecord(record.id, (current) => ({ ...current, status: "in_progress", completedAt: null, updatedAt: new Date().toISOString() }));
+    }
+    setHistoryOpen(false);
+    setError(null);
+  };
+
   const stepLines = new Set(
     selectedStep != null ? analysis?.steps.find((s) => s.id === selectedStep)?.lines ?? [] : stage === 2 && dp ? dp.lines : [],
   );
@@ -379,6 +594,28 @@ export default function App() {
   const language_ = LANGUAGES.find((l) => l.id === language) ?? LANGUAGES[0];
   const busy = loading !== null;
   const noChallenge = (stage === 2 || stage === 3) && !(stage === 2 ? dp : dp && verdict);
+
+  const exportHistory = () => {
+    const url = URL.createObjectURL(new Blob([exportStudyRecords(studyRecordsRef.current)], { type: "application/json;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `ai-code-tutor-study-history-${new Date().toISOString().slice(0, 10)}.json`;
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  };
+
+  const deleteHistory = async () => {
+    await historyWriteQueueRef.current.catch(() => {});
+    try {
+      const response = await deleteStudyRecords();
+      historyAvailableRef.current = response.available;
+      studyRecordsRef.current = [];
+      setStudyRecords([]);
+      setHistoryStorage({ ...response, error: response.available ? null : "로컬 파일 저장소를 사용할 수 없어요.", loading: false });
+    } catch (error) {
+      setHistoryStorage((current) => ({ ...current, error: error instanceof Error ? error.message : "학습 기록 파일을 삭제하지 못했어요.", loading: false }));
+    }
+  };
 
   // 다음 단계로 가는 버튼은 단계마다 페이지 제목 오른쪽 같은 자리에 둔다(주 버튼이 맨 오른쪽).
   // 바꿔 볼 제약이 없는 코드면 다른 상황에 적용하기를 건너뛰고 배운 내용 정리하기로 간다.
@@ -484,6 +721,7 @@ export default function App() {
               <strong>AI Code Tutor</strong>
             </button>
           )}
+          <button className="history-open-button" onClick={() => setHistoryOpen(true)}>학습 기록 확인</button>
           <nav className="stepnav" aria-label="학습 단계">
             {STAGES.map((name, i) => {
               const state = stepState(i);
@@ -511,6 +749,24 @@ export default function App() {
           </nav>
         </div>
       </header>
+
+      {historyOpen && (
+        <div className="history-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setHistoryOpen(false); }}>
+          <section className="history-dialog" role="dialog" aria-modal="true" aria-label="학습 기록 확인">
+            <button className="history-dialog-close" aria-label="닫기" onClick={() => setHistoryOpen(false)}>×</button>
+            <StudyOverview
+              records={studyRecords}
+              storageAvailable={historyStorage.available}
+              storagePath={historyStorage.path}
+              storageLoading={historyStorage.loading}
+              storageError={historyStorage.error}
+              onExport={exportHistory}
+              onClear={deleteHistory}
+              onResume={resumeStudy}
+            />
+          </section>
+        </div>
+      )}
 
       <div className="app">
         <div className="page-head">
@@ -1674,7 +1930,7 @@ function StepGuideDialog({ open, onClose }: { open: boolean; onClose: () => void
 }
 
 // 서비스 소개 투어. 처음 들어왔을 때 한 번 열고, 오른쪽 아래 버튼으로 언제든 다시 연다.
-// 첫 장은 6단계 전체를, 나머지 장은 단계마다 실제 화면 캡처(fetch_users 예제)를 보여 준다.
+// 첫 장은 6단계 전체를, 나머지 장은 단계별 화면 캡처를 보여 준다.
 const TOUR_SEEN_KEY = "tour-seen";
 // 첫 장 단계 목록에서 한 단계를 강조하는 시간(초). styles.css의 tour-roll 주기(6단계 × 이 값)와 맞춘다.
 const TOUR_ROLL_STEP = 1.2;

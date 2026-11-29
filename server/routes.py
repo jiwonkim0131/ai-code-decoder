@@ -37,9 +37,13 @@ from server.models import (
     ScenarioResponse,
     SummaryRequest,
     SummaryResponse,
+    StudyHistoryDocument,
+    StudyHistoryRecord,
+    StudyHistoryResponse,
     Verdict,
 )
 from server.secrets import scan_secrets
+from server.study_history import read_history, remove_history, upsert_history_record, write_history
 
 ERROR_RESPONSES = {
     400: {"model": ErrorResponse, "description": "입력 오류"},
@@ -132,3 +136,31 @@ async def summary(req: SummaryRequest) -> SummaryResponse:
     """1~5단계 학습 기록으로 핵심 정리를 만든다. 코드는 받지 않는다(기록에 줄·심볼이 있음)."""
     async with agent_call("summary") as stats:
         return await run_summary(req, stats)
+
+
+@router.get("/study-history", response_model=StudyHistoryResponse, tags=["local storage"])
+def get_study_history() -> dict:
+    """로컬 파일에 저장된 학습 이력과 실제 저장 경로를 돌려준다."""
+    return read_history()
+
+
+@router.put("/study-history", response_model=StudyHistoryResponse, tags=["local storage"])
+def put_study_history(document: StudyHistoryDocument) -> dict:
+    """기존 메타데이터 기록을 로컬 파일로 옮긴다."""
+    return write_history(document)
+
+
+@router.put("/study-history/{record_id}", response_model=StudyHistoryResponse, tags=["local storage"])
+def put_study_history_record(record_id: str, record: StudyHistoryRecord) -> dict:
+    """학습 세션 전체 내용을 로컬 파일에 저장하거나 갱신한다."""
+    if record_id != record.id:
+        from server.errors import ApiError, ErrorCode
+
+        raise ApiError(400, ErrorCode.INPUT_INVALID, "학습 기록 식별자가 일치하지 않아요.")
+    return upsert_history_record(record)
+
+
+@router.delete("/study-history", response_model=StudyHistoryResponse, tags=["local storage"])
+def delete_study_history() -> dict:
+    """로컬 학습 이력 파일을 삭제한다."""
+    return remove_history()

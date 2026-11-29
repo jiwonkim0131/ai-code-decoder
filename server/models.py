@@ -6,6 +6,7 @@ FE는 그 OpenAPI에서 타입을 생성한다(`scripts/export_openapi.py`).
 
 from __future__ import annotations
 
+from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -320,6 +321,79 @@ class Takeaway(ApiModel):
 class SummaryResponse(ApiModel):
     takeaways: list[Takeaway]
     review_points: list[str] = Field(description="다시 볼 것(놓친 판단 기준, 더 생각해 볼 점)")
+
+
+# --- GET/PUT/DELETE /api/study-history ----------------------------------
+
+StudyStatus = Literal["in_progress", "completed", "interrupted"]
+NonNegativeSeconds = Annotated[int, Field(ge=0, le=31_536_000)]
+
+
+class StudyHistoryRecord(ApiModel):
+    """로컬 학습 이력과 다시 이어 볼 수 있는 학습 내용."""
+
+    id: str = Field(min_length=1, max_length=120)
+    started_at: datetime
+    updated_at: datetime
+    completed_at: datetime | None = None
+    language: str = Field(min_length=1, max_length=40)
+    level: AudienceLevel
+    stage: int = Field(ge=1, le=6)
+    active_seconds: NonNegativeSeconds
+    active_seconds_by_day: dict[str, NonNegativeSeconds] = Field(default_factory=dict, max_length=7)
+    status: StudyStatus
+    snapshot: StudySessionSnapshot | None = None
+
+    @model_validator(mode="after")
+    def _valid_day_keys(self) -> StudyHistoryRecord:
+        for key in self.active_seconds_by_day:
+            try:
+                date.fromisoformat(key)
+            except ValueError as exc:
+                raise ValueError("학습 시간 날짜는 YYYY-MM-DD 형식이어야 합니다.") from exc
+        if self.status == "completed" and self.completed_at is None:
+            raise ValueError("완료 기록에는 completedAt이 필요합니다.")
+        return self
+
+
+class StudyApplicationWork(ApiModel):
+    scenario: ScenarioResponse
+    answer: str = Field(default="", max_length=MAX_ANSWER_CHARACTERS)
+    feedback: FeedbackResponse | None = None
+    model_answer: str | None = Field(default=None, max_length=MAX_ANSWER_CHARACTERS)
+    show_model: bool = False
+
+
+class StudySessionSnapshot(ApiModel):
+    """학습 세션의 입력·AI 결과·사용자 응답. 파일 저장만을 위한 구조다."""
+
+    code: str = Field(max_length=MAX_CODE_CHARACTERS)
+    question: str = Field(default="", max_length=MAX_QUESTION_CHARACTERS)
+    focus_lines: list[LineNumber] = Field(default_factory=list, max_length=MAX_CODE_CHARACTERS)
+    stage: int = Field(ge=0, le=5)
+    reached: int = Field(ge=0, le=5)
+    analysis: AnalyzeResponse
+    selected_step: int | None = Field(default=None, ge=1)
+    dp_index: int = Field(default=0, ge=0, le=MAX_DECISIONS)
+    choice: OptionId | None = None
+    reason: str = Field(default="", max_length=MAX_ANSWER_CHARACTERS)
+    verdicts: dict[str, Verdict] = Field(default_factory=dict, max_length=MAX_DECISIONS)
+    constraint_list: list[Constraint] | None = Field(default=None, max_length=MAX_CONSTRAINTS)
+    constraint_id: str | None = None
+    applied: dict[str, StudyApplicationWork] = Field(default_factory=dict, max_length=MAX_APPLICATIONS)
+    summary: SummaryResponse | None = None
+    summary_created_at: datetime | None = None
+
+
+class StudyHistoryDocument(ApiModel):
+    version: Literal[1] = 1
+    records: list[StudyHistoryRecord] = Field(default_factory=list, max_length=100)
+
+
+class StudyHistoryResponse(ApiModel):
+    available: bool
+    path: str | None = None
+    records: list[StudyHistoryRecord] = Field(default_factory=list, max_length=100)
 
 
 # --- 오류 ---------------------------------------------------------------

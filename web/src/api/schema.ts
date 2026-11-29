@@ -181,6 +181,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/study-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Study History
+         * @description 로컬 파일에 저장된 학습 이력과 실제 저장 경로를 돌려준다.
+         */
+        get: operations["get_study_history_api_study_history_get"];
+        /**
+         * Put Study History
+         * @description 기존 메타데이터 기록을 로컬 파일로 옮긴다.
+         */
+        put: operations["put_study_history_api_study_history_put"];
+        post?: never;
+        /**
+         * Delete Study History
+         * @description 로컬 학습 이력 파일을 삭제한다.
+         */
+        delete: operations["delete_study_history_api_study_history_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/study-history/{record_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Study History Record
+         * @description 학습 세션 전체 내용을 로컬 파일에 저장하거나 갱신한다.
+         */
+        put: operations["put_study_history_record_api_study_history__record_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -520,6 +568,133 @@ export interface components {
             in: string;
             /** Out */
             out: string;
+        };
+        /** StudyApplicationWork */
+        StudyApplicationWork: {
+            scenario: components["schemas"]["ScenarioResponse"];
+            /**
+             * Answer
+             * @default
+             */
+            answer?: string;
+            feedback?: components["schemas"]["FeedbackResponse"] | null;
+            /** Modelanswer */
+            modelAnswer?: string | null;
+            /**
+             * Showmodel
+             * @default false
+             */
+            showModel?: boolean;
+        };
+        /** StudyHistoryDocument */
+        StudyHistoryDocument: {
+            /**
+             * Version
+             * @default 1
+             * @constant
+             */
+            version?: 1;
+            /** Records */
+            records?: components["schemas"]["StudyHistoryRecord"][];
+        };
+        /**
+         * StudyHistoryRecord
+         * @description 로컬 학습 이력과 다시 이어 볼 수 있는 학습 내용.
+         */
+        StudyHistoryRecord: {
+            /** Id */
+            id: string;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Completedat */
+            completedAt?: string | null;
+            /** Language */
+            language: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "basic" | "work" | "deep";
+            /** Stage */
+            stage: number;
+            /** Activeseconds */
+            activeSeconds: number;
+            /** Activesecondsbyday */
+            activeSecondsByDay?: {
+                [key: string]: number;
+            };
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "in_progress" | "completed" | "interrupted";
+            snapshot?: components["schemas"]["StudySessionSnapshot"] | null;
+        };
+        /** StudyHistoryResponse */
+        StudyHistoryResponse: {
+            /** Available */
+            available: boolean;
+            /** Path */
+            path?: string | null;
+            /** Records */
+            records?: components["schemas"]["StudyHistoryRecord"][];
+        };
+        /**
+         * StudySessionSnapshot
+         * @description 학습 세션의 입력·AI 결과·사용자 응답. 파일 저장만을 위한 구조다.
+         */
+        StudySessionSnapshot: {
+            /** Code */
+            code: string;
+            /**
+             * Question
+             * @default
+             */
+            question?: string;
+            /** Focuslines */
+            focusLines?: number[];
+            /** Stage */
+            stage: number;
+            /** Reached */
+            reached: number;
+            analysis: components["schemas"]["AnalyzeResponse"];
+            /** Selectedstep */
+            selectedStep?: number | null;
+            /**
+             * Dpindex
+             * @default 0
+             */
+            dpIndex?: number;
+            /** Choice */
+            choice?: ("A" | "B" | "C" | "D") | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason?: string;
+            /** Verdicts */
+            verdicts?: {
+                [key: string]: components["schemas"]["Verdict"];
+            };
+            /** Constraintlist */
+            constraintList?: components["schemas"]["Constraint"][] | null;
+            /** Constraintid */
+            constraintId?: string | null;
+            /** Applied */
+            applied?: {
+                [key: string]: components["schemas"]["StudyApplicationWork"];
+            };
+            summary?: components["schemas"]["SummaryResponse"] | null;
+            /** Summarycreatedat */
+            summaryCreatedAt?: string | null;
         };
         /**
          * SummaryApplication
@@ -1165,6 +1340,276 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SummaryResponse"];
+                };
+            };
+            /** @description 입력 오류 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 요청 본문이 너무 큼 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 호출 한도 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description LLM 장애 또는 분석 실패 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description LLM 설정 없음 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_study_history_api_study_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyHistoryResponse"];
+                };
+            };
+            /** @description 입력 오류 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 요청 본문이 너무 큼 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 호출 한도 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description LLM 장애 또는 분석 실패 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description LLM 설정 없음 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    put_study_history_api_study_history_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudyHistoryDocument"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyHistoryResponse"];
+                };
+            };
+            /** @description 입력 오류 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 요청 본문이 너무 큼 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 호출 한도 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description LLM 장애 또는 분석 실패 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description LLM 설정 없음 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_study_history_api_study_history_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyHistoryResponse"];
+                };
+            };
+            /** @description 입력 오류 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 요청 본문이 너무 큼 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 호출 한도 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description LLM 장애 또는 분석 실패 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description LLM 설정 없음 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    put_study_history_record_api_study_history__record_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudyHistoryRecord"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyHistoryResponse"];
                 };
             };
             /** @description 입력 오류 */
