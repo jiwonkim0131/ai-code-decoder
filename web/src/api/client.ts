@@ -52,50 +52,39 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return data as T;
 }
 
-// 같은 입력이면 같은 질문·모범 답변을 다시 써도 되므로 브라우저에 오래 둔다(새로고침·처음으로 돌아가도 유지).
-// 저장소를 못 쓰는 환경(시크릿 창 등)에서는 캐시 없이 그냥 요청한다.
-const CACHE_PREFIX = "api-cache:";
+// 응답 캐시는 현재 실행 중에만 유지한다. 세션 기록은 서버의 로컬 파일에 별도로 저장한다.
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const responseCache = new Map<string, { expires: number; data: unknown }>();
+
+try {
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const key = localStorage.key(i);
+    if (key?.startsWith("api-cache:")) localStorage.removeItem(key);
+  }
+} catch {
+  // 브라우저 저장소를 사용할 수 없는 환경에서는 건너뛴다.
+}
 
 async function cacheKey(path: string, body: unknown): Promise<string> {
   const bytes = new TextEncoder().encode(path + JSON.stringify(body));
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-  return CACHE_PREFIX + hex;
-}
-
-function pruneExpired(now: number) {
-  for (let i = localStorage.length - 1; i >= 0; i--) {
-    const key = localStorage.key(i);
-    if (!key?.startsWith(CACHE_PREFIX)) continue;
-    try {
-      if (JSON.parse(localStorage.getItem(key) ?? "null")?.expires > now) continue;
-    } catch {
-      // 깨진 항목은 지운다
-    }
-    localStorage.removeItem(key);
-  }
+  return hex;
 }
 
 async function cachedPost<T>(path: string, body: unknown): Promise<T> {
-  let key: string | null = null;
+  let key: string;
   try {
     key = await cacheKey(path, body);
-    const hit = JSON.parse(localStorage.getItem(key) ?? "null");
-    if (hit && hit.expires > Date.now()) return hit.data as T;
   } catch {
-    // 캐시를 못 읽으면 요청으로 넘어간다
+    return post<T>(path, body);
   }
+  const hit = responseCache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.data as T;
   const data = await post<T>(path, body);
-  if (key) {
-    try {
-      const now = Date.now();
-      pruneExpired(now);
-      localStorage.setItem(key, JSON.stringify({ expires: now + CACHE_TTL_MS, data }));
-    } catch {
-      // 용량 초과 등은 무시한다
-    }
-  }
+  const now = Date.now();
+  for (const [cacheKey, item] of responseCache) if (item.expires <= now) responseCache.delete(cacheKey);
+  responseCache.set(key, { expires: now + CACHE_TTL_MS, data });
   return data;
 }
 

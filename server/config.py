@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
 
 DEFAULT_MODEL = "gpt-4.1-mini"
 # 요청 하나에서 에이전트 실행(수정 요청 포함)에 쓰는 최대 시간. 분석 p95 40초 목표에 여유를 둔 값
@@ -49,6 +50,7 @@ class Settings:
     mcp_tokens: tuple[str, ...] = ()
     mcp_seal_key: str | None = None
     agent_timeout_seconds: float = DEFAULT_AGENT_TIMEOUT_SECONDS
+    study_history_path: Path | None = None
 
     @property
     def has_openai_key(self) -> bool:
@@ -61,6 +63,15 @@ class Settings:
 
 @lru_cache
 def get_settings() -> Settings:
+    configured_history_path = os.getenv("STUDY_HISTORY_PATH")
+    # 사용자 PC에서 직접 실행할 때만 홈 디렉터리에 기록한다. Vercel 파일시스템은
+    # 배포 인스턴스마다 분리·초기화될 수 있어 사용자 기록 저장소로 사용하지 않는다.
+    if os.getenv("VERCEL"):
+        history_path = None
+    elif configured_history_path:
+        history_path = Path(configured_history_path).expanduser().resolve()
+    else:
+        history_path = Path.home() / ".ai-code-tutor" / "study-history.json"
     return Settings(
         openai_api_key=os.getenv("OPENAI_API_KEY") or None,
         openai_model=os.getenv("OPENAI_MODEL") or DEFAULT_MODEL,
@@ -69,4 +80,5 @@ def get_settings() -> Settings:
         mcp_tokens=_env_secrets("MCP_TOKENS"),
         mcp_seal_key=os.getenv("MCP_SEAL_KEY") or None,
         agent_timeout_seconds=_env_float("AGENT_TIMEOUT_SECONDS", DEFAULT_AGENT_TIMEOUT_SECONDS),
+        study_history_path=history_path,
     )

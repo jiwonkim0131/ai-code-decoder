@@ -18,6 +18,7 @@ from server.agents.coach import (
 from server.agents.guard import agent_call
 from server.agents.judge import run_judge
 from server.errors import ApiError, ErrorCode
+from server.folder_picker import choose_directory
 from server.intake import CheckedCode, check_code
 from server.models import (
     AnalyzeRequest,
@@ -35,11 +36,22 @@ from server.models import (
     ScanResponse,
     ScenarioRequest,
     ScenarioResponse,
+    StudyHistoryDocument,
+    StudyHistoryLocationResponse,
+    StudyHistoryRecord,
+    StudyHistoryResponse,
     SummaryRequest,
     SummaryResponse,
     Verdict,
 )
 from server.secrets import scan_secrets
+from server.study_history import (
+    change_history_location,
+    read_history,
+    remove_history,
+    upsert_history_record,
+    write_history,
+)
 
 ERROR_RESPONSES = {
     400: {"model": ErrorResponse, "description": "입력 오류"},
@@ -132,3 +144,45 @@ async def summary(req: SummaryRequest) -> SummaryResponse:
     """1~5단계 학습 기록으로 핵심 정리를 만든다. 코드는 받지 않는다(기록에 줄·심볼이 있음)."""
     async with agent_call("summary") as stats:
         return await run_summary(req, stats)
+
+
+@router.get("/study-history", response_model=StudyHistoryResponse, tags=["local storage"])
+def get_study_history() -> dict:
+    """로컬 파일에 저장된 학습 이력과 실제 저장 경로를 돌려준다."""
+    return read_history()
+
+
+@router.put("/study-history", response_model=StudyHistoryResponse, tags=["local storage"])
+def put_study_history(document: StudyHistoryDocument) -> dict:
+    """기존 메타데이터 기록을 로컬 파일로 옮긴다."""
+    return write_history(document)
+
+
+# /study-history/{record_id}보다 먼저 등록해야 "location"이 기록 id로 잡히지 않는다(기록 id는 UUID).
+@router.put(
+    "/study-history/location",
+    response_model=StudyHistoryLocationResponse,
+    tags=["local storage"],
+)
+def put_study_history_location() -> dict:
+    """서버 PC에 폴더 선택 창을 띄워 학습 기록 저장 폴더를 바꾼다.
+
+    본문 없는 PUT이라 다른 사이트가 보낸 요청은 CORS 사전 확인에서 막힌다(CORS를 열지 않는다).
+    """
+    return change_history_location(choose_directory)
+
+
+@router.put("/study-history/{record_id}", response_model=StudyHistoryResponse, tags=["local storage"])
+def put_study_history_record(record_id: str, record: StudyHistoryRecord) -> dict:
+    """학습 세션 전체 내용을 로컬 파일에 저장하거나 갱신한다."""
+    if record_id != record.id:
+        from server.errors import ApiError, ErrorCode
+
+        raise ApiError(400, ErrorCode.INPUT_INVALID, "학습 기록 식별자가 일치하지 않아요.")
+    return upsert_history_record(record)
+
+
+@router.delete("/study-history", response_model=StudyHistoryResponse, tags=["local storage"])
+def delete_study_history() -> dict:
+    """로컬 학습 이력 파일을 삭제한다."""
+    return remove_history()

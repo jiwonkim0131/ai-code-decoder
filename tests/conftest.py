@@ -23,6 +23,7 @@ ENV_KEYS = (
     "AGENT_TIMEOUT_SECONDS",
     "MCP_TOKENS",
     "MCP_SEAL_KEY",
+    "STUDY_HISTORY_PATH",
 )
 
 

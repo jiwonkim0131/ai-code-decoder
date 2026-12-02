@@ -3,7 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0d1015" />
+    <meta name="theme-color" content="#f8f7fb" />
+    <!-- 첫 화면이 그려지기 전에 테마를 정해 깜빡임을 막는다. 규칙·키·색값은 src/theme.ts와 같아야 한다 -->
+    <script>
+      (function () {
+        var stored = null;
+        try {
+          stored = localStorage.getItem("ai-code-tutor:theme");
+        } catch (e) {}
+        var theme = stored === "light" || stored === "dark" ? stored
+          : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = theme;
+        document.querySelector('meta[name="theme-color"]').setAttribute("content", theme === "dark" ? "#17161f" : "#f8f7fb");
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

@@ -1,6 +1,6 @@
 # AI Code Tutor
 
-AI가 짜 준 Python 코드를 붙여넣으면 흐름을 단계로 설명하고, 설계 결정 지점에서 사용자가 먼저 판단해 보게 하는 학습 웹앱이다. FastAPI 서버 하나가 OpenAI Agents SDK 에이전트(분석·판정·코치)를 JSON API로 내놓고, React SPA가 5단계 학습 화면을 그린다. 서버는 아무것도 저장하지 않는다.
+AI가 짜 준 Python 코드를 붙여넣으면 흐름을 단계로 설명하고, 설계 결정 지점에서 사용자가 먼저 판단해 보게 하는 학습 웹앱이다. FastAPI 서버 하나가 OpenAI Agents SDK 에이전트(분석·판정·코치)를 JSON API로 내놓고, React SPA가 학습 화면을 그린다. 로컬 실행에서는 코드, 질문·답변, AI 분석·피드백·요약을 포함한 학습 세션 전체를 `~/.ai-code-tutor/study-history.json`에 기록해 이어서 볼 수 있다.
 
 ## 요구 사항
 
@@ -32,10 +32,13 @@ uv run uvicorn app:app --reload        # http://127.0.0.1:8000/api/health, /docs
 | `OPENAI_API_KEY` | OpenAI API 키. 로컬은 `.env`, 배포는 Vercel 환경변수에만 둔다 |
 | `OPENAI_MODEL` | 에이전트가 쓰는 모델 이름 |
 | `ALLOWED_LANGS` | 분석 허용 언어(쉼표 구분). 기본 `python` |
+| `STUDY_HISTORY_PATH` | 로컬 학습 기록 JSON 파일 경로. 기본 `~/.ai-code-tutor/study-history.json`; `~`를 지원한다. 화면의 학습 기록 → 저장 경로 변경으로 고른 폴더(`~/.ai-code-tutor/history-location.json`에 기억)가 이 값보다 우선한다 |
 | `AGENT_TIMEOUT_SECONDS` | 요청 하나에서 에이전트 실행(수정 요청 포함)에 쓰는 최대 시간. 기본 `60`. 넘으면 502 `llm_unavailable` |
 | `MCP_TOKENS` | 원격 MCP(`/mcp`) 접속 토큰(쉼표로 여러 개). 사용자에게 나눠 준다. 비우면 `/mcp`가 닫힌다 |
 | `MCP_SEAL_KEY` | MCP 도구가 정답을 암호화하는 서버 비밀값. 사용자에게 주지 않는다. 비우면 `/mcp`가 닫힌다 |
 | `ENABLE_DEV_ROUTES` | `true`면 실측용 API(`POST /api/dev/agent-ping`, `POST /api/dev/lookup-docs`)를 연다. 배포에서는 `false` |
+
+로컬 학습 기록 폴더는 새로 만들 때 사용자 전용 권한으로 생성하고, 기록 파일도 사용자만 읽고 쓸 수 있게 저장한다. 기록 화면의 파일 경로에서 실제 위치를 확인하고, 화면에서 JSON 내보내기와 파일 삭제를 할 수 있다. 기존 브라우저 저장 기록은 로컬 서버 파일 저장이 연결되면 한 번 옮긴 뒤 브라우저 저장소에서 제거한다. Vercel 배포에서는 설정값과 관계없이 파일 기록을 비활성화한다. Vercel의 임시 파일시스템은 사용자 개인의 영구 `~/` 저장 경로가 아니기 때문이다.
 
 ## MCP로 연결하기 (로컬 에이전트에서 쓰기)
 
@@ -85,7 +88,7 @@ bearer_token_env_var = "AI_CODE_TUTOR_TOKEN"
 도구는 `/api/*` 라우트 함수를 그대로 불러 입력 검사·시간 상한·로그·비용 상한이 같다. REST API와 다른 점은 정답 처리다.
 MCP 클라이언트는 도구 결과를 화면에서 펼쳐 볼 수 있어, 결정 지점의 `codeOption`·`conditions`와 제약의 `assumption`·`rationale`을
 평문으로 내보내지 않는다. 대신 `MCP_SEAL_KEY`로 암호화(Fernet, 24시간 만료)한 `key`를 주고, `judge_answer`·`make_scenario` 등은
-그 키만 받는다. 서버는 여전히 아무것도 저장하지 않고, 클라이언트는 키를 읽거나 고칠 수 없다.
+그 키만 받는다. MCP 도구는 대화나 코드를 저장하지 않는다. 로컬 웹앱의 학습 기록 파일에는 코드, 질문·답변, AI가 만든 학습 설명과 결과가 포함된다. 파일은 사용자 홈 디렉터리에 저장되며 소유자만 읽고 쓸 수 있도록 권한을 제한한다. 클라이언트는 키를 읽거나 고칠 수 없다.
 토큰은 사용자 구분 없이 같은 한도를 쓴다. 토큰이 새면 `MCP_TOKENS`에서 빼고 다시 배포한다.
 
 ## 배포 (Vercel)
