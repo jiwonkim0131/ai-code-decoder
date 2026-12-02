@@ -21,6 +21,7 @@ import {
   type Verdict,
 } from "./api/client";
 import { Select } from "./components/Select";
+import { ThemeToggle } from "./components/ThemeToggle";
 import { formatPasted, INDENT, leadingSpaces, nextIndent, reindent } from "./editing";
 import { buildHtml, buildMarkdown, formatLines, reportFileName, type ReportData } from "./report";
 import tourInput from "./assets/tour/new-01.jpg";
@@ -747,6 +748,7 @@ export default function App() {
               );
             })}
           </nav>
+          <ThemeToggle />
         </div>
       </header>
 
