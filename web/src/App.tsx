@@ -24,6 +24,7 @@ import { Select } from "./components/Select";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { formatPasted, INDENT, leadingSpaces, nextIndent, reindent } from "./editing";
 import { buildHtml, buildMarkdown, formatLines, reportFileName, type ReportData } from "./report";
+import { useAppliedTheme } from "./theme";
 import tourInput from "./assets/tour/new-01.jpg";
 import tourUnderstand from "./assets/tour/new-02.jpg";
 import tourChoose from "./assets/tour/new-03.jpg";
@@ -520,7 +521,9 @@ export default function App() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 0);
   };
-  const reportHtml = useMemo(() => (report ? buildHtml(report) : ""), [report]);
+  // 미리보기 iframe은 스크립트를 막아 두어 OS 설정만 알 수 있다. 앱에서 고른 테마를 HTML에 넣어 맞춘다.
+  const appliedTheme = useAppliedTheme();
+  const reportHtml = useMemo(() => (report ? buildHtml(report, { theme: appliedTheme }) : ""), [report, appliedTheme]);
 
   const restart = () => {
     setRestartDialog(false);

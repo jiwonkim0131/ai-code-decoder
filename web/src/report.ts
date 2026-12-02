@@ -1,5 +1,5 @@
 // 6단계 학습 결과 요약 문서. 1~5단계 기록은 화면 상태 그대로 조립하고, LLM은 핵심 정리·다시 볼 것만 쓴다.
-// 같은 데이터로 Markdown과 단독 HTML 보고서(서비스 다크 톤)를 만든다.
+// 같은 데이터로 Markdown과 단독 HTML 보고서(서비스와 같은 라이트/다크 팔레트)를 만든다.
 import type {
   AnalyzeResponse,
   Constraint,
@@ -149,7 +149,11 @@ export function buildMarkdown(data: ReportData): string {
 const esc = (text: string) =>
   text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-export function buildHtml(data: ReportData): string {
+/**
+ * theme을 주면 그 테마로 고정한다(앱 안 미리보기는 앱 테마를 따른다).
+ * 주지 않으면 보는 사람의 OS 설정(prefers-color-scheme)을 따른다(내려받는 파일).
+ */
+export function buildHtml(data: ReportData, options: { theme?: "light" | "dark" } = {}): string {
   const section = (n: number, title: string, body: string) =>
     `<section class="section"><h2><span class="num">${String(n).padStart(2, "0")}</span>${esc(title)}</h2>${body}</section>`;
   let n = 0;
@@ -262,7 +266,7 @@ export function buildHtml(data: ReportData): string {
   parts.push(section(++n, "부록 · 분석한 코드", `<div class="code"><table>${codeRows}</table></div>`));
 
   return `<!doctype html>
-<html lang="ko">
+<html lang="ko"${options.theme ? ` data-theme="${options.theme}"` : ""}>
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -286,7 +290,17 @@ export function buildHtml(data: ReportData): string {
 `;
 }
 
-// 서비스(styles.css)와 같은 레트로 라벤더 색 토큰.
+// 서비스(styles.css)와 같은 레트로 라벤더 색 토큰. 다크 값도 styles.css의 다크 블록과 같다.
+const DARK_TOKENS = `
+  color-scheme: dark;
+  --bg: #17161f; --surface: #1f1d2a; --surface-2: #262336; --editor: #1b1a25;
+  --line: #2f2c40; --line-strong: #3d3954;
+  --text: #e8e6f2; --muted: #a4a1b8; --faint: #7b7891;
+  --accent: #9d8ff0; --accent-soft: rgba(157,143,240,.16);
+  --green: #7fc193; --green-soft: rgba(127,193,147,.14);
+  --amber: #e0b066; --amber-soft: rgba(224,176,102,.14);
+  --red: #ec8a98; --red-soft: rgba(236,138,152,.14);`;
+
 const REPORT_CSS = `
 :root {
   color-scheme: light;
@@ -299,6 +313,12 @@ const REPORT_CSS = `
   --red: #b84d5c; --red-soft: rgba(184,77,92,.12);
   --sans: "IBM Plex Sans KR", system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+:root[data-theme="dark"] {${DARK_TOKENS}
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {${DARK_TOKENS}
+  }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.7 var(--sans); }
@@ -381,9 +401,12 @@ tr.this { background: var(--accent-soft); }
   .report { padding: 32px 16px 56px; }
   .compare { grid-template-columns: 1fr; }
 }
+/* 인쇄는 테마와 관계없이 흰 종이용 색으로 찍는다. 다크 선택자와 우선순위를 맞추려고 두 선택자를 함께 쓴다 */
 @media print {
-  :root { --bg: #fff; --surface: #fff; --surface-2: #f6f4fb; --editor: #f6f4fb; --line: #e2deea; --line-strong: #d4cde3;
-    --text: #292a3b; --muted: #69677b; --faint: #858295; --accent: #6554c5; --green: #3d704d; --amber: #895d1b; --red: #a64251; }
+  :root:not([data-theme]), :root[data-theme] { color-scheme: light;
+    --bg: #fff; --surface: #fff; --surface-2: #f6f4fb; --editor: #f6f4fb; --line: #e2deea; --line-strong: #d4cde3;
+    --text: #292a3b; --muted: #69677b; --faint: #858295; --accent: #6554c5; --green: #3d704d; --amber: #895d1b; --red: #a64251;
+    --accent-soft: rgba(116,99,217,.13); --green-soft: rgba(79,128,95,.12); --amber-soft: rgba(198,150,69,.14); --red-soft: rgba(184,77,92,.12); }
   .report { padding: 0; }
   .card, .summary { break-inside: avoid; }
 }

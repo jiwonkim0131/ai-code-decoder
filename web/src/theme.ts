@@ -1,7 +1,7 @@
 // 라이트/다크 테마. 고른 값은 localStorage에 두고, 고르지 않았으면 OS 설정(prefers-color-scheme)을 따른다.
 // 첫 화면이 번쩍이지 않도록 index.html 인라인 스크립트가 같은 규칙으로 data-theme을 먼저 정한다.
 // 키·색값을 바꾸면 index.html 스크립트도 함께 바꿔야 한다.
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 export type ThemePreference = "system" | "light" | "dark";
 type Theme = "light" | "dark";
@@ -36,6 +36,17 @@ function applyTheme(preference: ThemePreference) {
   document.documentElement.dataset.theme = theme;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[theme]);
 }
+
+const appliedTheme = (): Theme => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+
+function subscribeAppliedTheme(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+}
+
+/** 지금 화면에 적용된 테마. 테마 버튼이나 OS 설정으로 바뀌면 다시 그린다. */
+export const useAppliedTheme = () => useSyncExternalStore(subscribeAppliedTheme, appliedTheme);
 
 export function useTheme() {
   const [preference, setPreference] = useState<ThemePreference>(readPreference);
