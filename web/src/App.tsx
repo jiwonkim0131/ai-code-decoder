@@ -33,6 +33,7 @@ import tourSummary from "./assets/tour/new-06.jpg";
 import { StudyOverview } from "./StudyOverview";
 import {
   addActiveSeconds,
+  changeStudyHistoryLocation,
   clearLegacyStudyRecords,
   createStudyRecord,
   deleteStudyRecords,
@@ -618,6 +619,32 @@ export default function App() {
     }
   };
 
+  // 저장 폴더를 바꾸고, 화면에 알릴 문구를 돌려준다(취소면 null). 쓰는 중인 기록이 있으면 끝난 뒤에 바꾼다.
+  const changeHistoryLocation = async (): Promise<string | null> => {
+    await historyWriteQueueRef.current.catch(() => {});
+    try {
+      const { outcome, ...response } = await changeStudyHistoryLocation();
+      if (outcome === "cancelled") return null;
+      if (outcome === "unchanged") return "이미 이 폴더에 저장하고 있어요.";
+      let records = normalizeStudyRecords(response.records);
+      // 기록 파일이 있던 폴더를 고르면 그 파일의 기록으로 바뀐다. 지금 학습 중인 세션은 새 파일에도 남긴다.
+      const active = studyRecordsRef.current.find((record) => record.id === activeStudyIdRef.current);
+      const keepActive = active && !records.some((record) => record.id === active.id);
+      if (keepActive) records = normalizeStudyRecords([active, ...records]);
+      studyRecordsRef.current = records;
+      setStudyRecords(records);
+      historyAvailableRef.current = response.available;
+      setHistoryStorage({ ...response, error: null, loading: false });
+      if (keepActive) persistStudyRecord(active);
+      return outcome === "moved"
+        ? "학습 기록 파일을 새 폴더로 옮겼어요."
+        : `선택한 폴더의 기록 ${response.records.length}건을 불러왔어요. 이전 폴더의 기록 파일은 그대로 두었어요.`;
+    } catch (error) {
+      setHistoryStorage((current) => ({ ...current, error: error instanceof Error ? error.message : "저장 위치를 바꾸지 못했어요." }));
+      return null;
+    }
+  };
+
   // 다음 단계로 가는 버튼은 단계마다 페이지 제목 오른쪽 같은 자리에 둔다(주 버튼이 맨 오른쪽).
   // 바꿔 볼 제약이 없는 코드면 다른 상황에 적용하기를 건너뛰고 배운 내용 정리하기로 간다.
   const toApply = constraintsPending ? (
@@ -762,6 +789,7 @@ export default function App() {
               storagePath={historyStorage.path}
               storageLoading={historyStorage.loading}
               storageError={historyStorage.error}
+              onChangeLocation={changeHistoryLocation}
               onExport={exportHistory}
               onClear={deleteHistory}
               onResume={resumeStudy}

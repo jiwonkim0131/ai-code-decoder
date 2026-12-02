@@ -122,6 +122,25 @@ export async function saveStudyRecord(record: StudyRecord): Promise<StudyHistory
 }
 export const deleteStudyRecords = () => requestHistory("DELETE");
 
+/** moved: 기록을 새 폴더로 옮김, adopted: 새 폴더에 있던 기록 파일을 씀, unchanged: 같은 폴더, cancelled: 창을 닫음 */
+export type StudyHistoryLocationOutcome = "moved" | "adopted" | "unchanged" | "cancelled";
+const LOCATION_OUTCOMES: readonly string[] = ["moved", "adopted", "unchanged", "cancelled"];
+
+/** 로컬 서버가 OS 폴더 선택 창을 띄우고, 고른 폴더로 기록 파일 위치를 바꾼다. 창을 닫을 때까지 기다린다. */
+export async function changeStudyHistoryLocation(): Promise<StudyHistoryAvailability & { outcome: StudyHistoryLocationOutcome }> {
+  let response: Response;
+  try {
+    response = await fetch("/api/study-history/location", { method: "PUT" });
+  } catch {
+    throw new Error("로컬 파일 저장 서버에 연결하지 못했어요.");
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.error?.message ?? "저장 위치를 바꾸지 못했어요.");
+  const outcome: unknown = data?.outcome;
+  if (typeof outcome !== "string" || !LOCATION_OUTCOMES.includes(outcome)) throw new Error("학습 기록 서버 응답이 올바르지 않아요.");
+  return { ...parseResponse(data), outcome: outcome as StudyHistoryLocationOutcome };
+}
+
 /** 기존 버전에서 브라우저에 저장했던 기록을 로컬 파일로 한 번 옮길 때만 읽는다. */
 export function readLegacyStudyRecords(): StudyRecord[] {
   try {

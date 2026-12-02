@@ -1174,6 +1174,8 @@ th { background: var(--tint); color: var(--accent-text); }
 .overview-heading h2 { margin: 4px 0 2px; font-size: 23px; }.overview-heading p { margin: 0; color: var(--muted); font-size: 11px; }
 .overview-heading .history-filepath { margin-top: 4px; overflow-wrap: anywhere; color: var(--muted); font-size: 9px; }.history-filepath code { color: var(--accent-text); font-size: 9px; }
 .overview-heading .history-storage-error { margin-top: 3px; color: var(--red); font-size: 9px; }
+.overview-heading .history-location-notice { margin-top: 3px; color: var(--accent-text); font-size: 9px; }
+.overview-heading .history-location-notice:empty { margin: 0; }
 .history-actions { display: flex; flex-wrap: wrap; gap: 7px; }.history-actions button { min-height: 34px; padding: 0 11px; font-size: 11px; }.history-actions .history-clear { background: var(--surface); color: var(--muted); }
 .overview-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-top: 16px; }
 .overview-stat { position: relative; display: flex; min-height: 82px; flex-direction: column; justify-content: center; gap: 3px; padding: 12px 14px; border: 1px solid var(--line); background: var(--bg); }

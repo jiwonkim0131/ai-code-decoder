@@ -209,6 +209,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/study-history/location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Study History Location
+         * @description 서버 PC에 폴더 선택 창을 띄워 학습 기록 저장 폴더를 바꾼다.
+         *
+         *     본문 없는 PUT이라 다른 사이트가 보낸 요청은 CORS 사전 확인에서 막힌다(CORS를 열지 않는다).
+         */
+        put: operations["put_study_history_location_api_study_history_location_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/study-history/{record_id}": {
         parameters: {
             query?: never;
@@ -596,6 +618,21 @@ export interface components {
             version?: 1;
             /** Records */
             records?: components["schemas"]["StudyHistoryRecord"][];
+        };
+        /** StudyHistoryLocationResponse */
+        StudyHistoryLocationResponse: {
+            /** Available */
+            available: boolean;
+            /** Path */
+            path?: string | null;
+            /** Records */
+            records?: components["schemas"]["StudyHistoryRecord"][];
+            /**
+             * Outcome
+             * @description moved: 기록을 새 폴더로 옮김, adopted: 새 폴더에 있던 기록 파일을 씀, unchanged: 지금과 같은 폴더를 고름, cancelled: 선택 창을 닫음
+             * @enum {string}
+             */
+            outcome: "moved" | "adopted" | "unchanged" | "cancelled";
         };
         /**
          * StudyHistoryRecord
@@ -1539,6 +1576,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StudyHistoryResponse"];
+                };
+            };
+            /** @description 입력 오류 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 요청 본문이 너무 큼 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 호출 한도 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description LLM 장애 또는 분석 실패 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description LLM 설정 없음 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    put_study_history_location_api_study_history_location_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyHistoryLocationResponse"];
                 };
             };
             /** @description 입력 오류 */

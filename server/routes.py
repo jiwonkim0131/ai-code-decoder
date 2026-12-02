@@ -18,6 +18,7 @@ from server.agents.coach import (
 from server.agents.guard import agent_call
 from server.agents.judge import run_judge
 from server.errors import ApiError, ErrorCode
+from server.folder_picker import choose_directory
 from server.intake import CheckedCode, check_code
 from server.models import (
     AnalyzeRequest,
@@ -35,15 +36,22 @@ from server.models import (
     ScanResponse,
     ScenarioRequest,
     ScenarioResponse,
-    SummaryRequest,
-    SummaryResponse,
     StudyHistoryDocument,
+    StudyHistoryLocationResponse,
     StudyHistoryRecord,
     StudyHistoryResponse,
+    SummaryRequest,
+    SummaryResponse,
     Verdict,
 )
 from server.secrets import scan_secrets
-from server.study_history import read_history, remove_history, upsert_history_record, write_history
+from server.study_history import (
+    change_history_location,
+    read_history,
+    remove_history,
+    upsert_history_record,
+    write_history,
+)
 
 ERROR_RESPONSES = {
     400: {"model": ErrorResponse, "description": "입력 오류"},
@@ -148,6 +156,20 @@ def get_study_history() -> dict:
 def put_study_history(document: StudyHistoryDocument) -> dict:
     """기존 메타데이터 기록을 로컬 파일로 옮긴다."""
     return write_history(document)
+
+
+# /study-history/{record_id}보다 먼저 등록해야 "location"이 기록 id로 잡히지 않는다(기록 id는 UUID).
+@router.put(
+    "/study-history/location",
+    response_model=StudyHistoryLocationResponse,
+    tags=["local storage"],
+)
+def put_study_history_location() -> dict:
+    """서버 PC에 폴더 선택 창을 띄워 학습 기록 저장 폴더를 바꾼다.
+
+    본문 없는 PUT이라 다른 사이트가 보낸 요청은 CORS 사전 확인에서 막힌다(CORS를 열지 않는다).
+    """
+    return change_history_location(choose_directory)
 
 
 @router.put("/study-history/{record_id}", response_model=StudyHistoryResponse, tags=["local storage"])

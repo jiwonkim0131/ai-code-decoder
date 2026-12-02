@@ -908,6 +908,78 @@
         }
       }
     },
+    "/api/study-history/location": {
+      "put": {
+        "tags": [
+          "local storage"
+        ],
+        "summary": "Put Study History Location",
+        "description": "서버 PC에 폴더 선택 창을 띄워 학습 기록 저장 폴더를 바꾼다.\n\n본문 없는 PUT이라 다른 사이트가 보낸 요청은 CORS 사전 확인에서 막힌다(CORS를 열지 않는다).",
+        "operationId": "put_study_history_location_api_study_history_location_put",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyHistoryLocationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "요청 본문이 너무 큼",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "호출 한도",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "LLM 장애 또는 분석 실패",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "LLM 설정 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/study-history/{record_id}": {
       "put": {
         "tags": [
@@ -1963,6 +2035,51 @@
         "additionalProperties": false,
         "type": "object",
         "title": "StudyHistoryDocument"
+      },
+      "StudyHistoryLocationResponse": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/StudyHistoryRecord"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Records"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "moved",
+              "adopted",
+              "unchanged",
+              "cancelled"
+            ],
+            "title": "Outcome",
+            "description": "moved: 기록을 새 폴더로 옮김, adopted: 새 폴더에 있던 기록 파일을 씀, unchanged: 지금과 같은 폴더를 고름, cancelled: 선택 창을 닫음"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "available",
+          "outcome"
+        ],
+        "title": "StudyHistoryLocationResponse"
       },
       "StudyHistoryRecord": {
         "properties": {

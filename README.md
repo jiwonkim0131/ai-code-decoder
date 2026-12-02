@@ -32,7 +32,7 @@ uv run uvicorn app:app --reload        # http://127.0.0.1:8000/api/health, /docs
 | `OPENAI_API_KEY` | OpenAI API 키. 로컬은 `.env`, 배포는 Vercel 환경변수에만 둔다 |
 | `OPENAI_MODEL` | 에이전트가 쓰는 모델 이름 |
 | `ALLOWED_LANGS` | 분석 허용 언어(쉼표 구분). 기본 `python` |
-| `STUDY_HISTORY_PATH` | 로컬 학습 기록 JSON 파일 경로. 기본 `~/.ai-code-tutor/study-history.json`; `~`를 지원한다 |
+| `STUDY_HISTORY_PATH` | 로컬 학습 기록 JSON 파일 경로. 기본 `~/.ai-code-tutor/study-history.json`; `~`를 지원한다. 화면의 학습 기록 → 저장 경로 변경으로 고른 폴더(`~/.ai-code-tutor/history-location.json`에 기억)가 이 값보다 우선한다 |
 | `AGENT_TIMEOUT_SECONDS` | 요청 하나에서 에이전트 실행(수정 요청 포함)에 쓰는 최대 시간. 기본 `60`. 넘으면 502 `llm_unavailable` |
 | `MCP_TOKENS` | 원격 MCP(`/mcp`) 접속 토큰(쉼표로 여러 개). 사용자에게 나눠 준다. 비우면 `/mcp`가 닫힌다 |
 | `MCP_SEAL_KEY` | MCP 도구가 정답을 암호화하는 서버 비밀값. 사용자에게 주지 않는다. 비우면 `/mcp`가 닫힌다 |

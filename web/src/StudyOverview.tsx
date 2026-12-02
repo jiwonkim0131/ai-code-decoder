@@ -18,6 +18,7 @@ export function StudyOverview({
   storagePath,
   storageLoading,
   storageError,
+  onChangeLocation,
   onExport,
   onClear,
   onResume,
@@ -27,17 +28,31 @@ export function StudyOverview({
   storagePath: string | null;
   storageLoading: boolean;
   storageError: string | null;
+  onChangeLocation: () => Promise<string | null>;
   onExport: () => void;
   onClear: () => void | Promise<void>;
   onResume: (record: StudyRecord) => void;
 }) {
   const [showAll, setShowAll] = useState(false);
+  const [choosingFolder, setChoosingFolder] = useState(false);
+  const [locationNotice, setLocationNotice] = useState<string | null>(null);
   const stats = weeklyStats(records);
   const weekEnd = new Date(stats.nextMonday);
   weekEnd.setDate(weekEnd.getDate() - 1);
 
   const clearHistory = () => {
     if (window.confirm("저장된 학습 기록 파일을 삭제할까요? 삭제한 기록은 복구할 수 없습니다.")) void onClear();
+  };
+
+  // 폴더 선택 창은 로컬 서버가 OS 창으로 띄운다. 사용자가 고르거나 닫을 때까지 응답이 오지 않는다.
+  const changeLocation = async () => {
+    setChoosingFolder(true);
+    setLocationNotice(null);
+    try {
+      setLocationNotice(await onChangeLocation());
+    } finally {
+      setChoosingFolder(false);
+    }
   };
 
   return (
@@ -49,8 +64,12 @@ export function StudyOverview({
           <p>{formatDate(stats.monday.toISOString())} — {formatDate(weekEnd.toISOString())}</p>
           <p className="history-filepath">{storageLoading ? "로컬 기록 파일을 확인하고 있어요…" : storageAvailable ? <>파일 저장 위치: <code>{storagePath}</code></> : storageError ?? "로컬 파일 저장소에 연결되지 않았어요."}</p>
           {storageAvailable && storageError && <p className="history-storage-error" role="alert">{storageError}</p>}
+          <p className="history-location-notice" role="status">
+            {choosingFolder ? "폴더 선택 창이 열렸어요. 보이지 않으면 다른 창 뒤를 확인해 주세요." : locationNotice}
+          </p>
         </div>
         <div className="history-actions">
+          <button onClick={changeLocation} disabled={!storageAvailable || storageLoading || choosingFolder}>{choosingFolder ? "폴더 선택 중…" : "저장 경로 변경"}</button>
           <button onClick={onExport} disabled={!storageAvailable || records.length === 0}>기록 내보내기</button>
           <button className="history-clear" onClick={clearHistory} disabled={!storageAvailable || records.length === 0}>기록 파일 삭제</button>
         </div>

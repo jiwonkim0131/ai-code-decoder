@@ -323,7 +323,7 @@ class SummaryResponse(ApiModel):
     review_points: list[str] = Field(description="다시 볼 것(놓친 판단 기준, 더 생각해 볼 점)")
 
 
-# --- GET/PUT/DELETE /api/study-history ----------------------------------
+# --- GET/PUT/DELETE /api/study-history, PUT /api/study-history/location --
 
 StudyStatus = Literal["in_progress", "completed", "interrupted"]
 NonNegativeSeconds = Annotated[int, Field(ge=0, le=31_536_000)]
@@ -394,6 +394,13 @@ class StudyHistoryResponse(ApiModel):
     available: bool
     path: str | None = None
     records: list[StudyHistoryRecord] = Field(default_factory=list, max_length=100)
+
+
+class StudyHistoryLocationResponse(StudyHistoryResponse):
+    outcome: Literal["moved", "adopted", "unchanged", "cancelled"] = Field(
+        description="moved: 기록을 새 폴더로 옮김, adopted: 새 폴더에 있던 기록 파일을 씀, "
+        "unchanged: 지금과 같은 폴더를 고름, cancelled: 선택 창을 닫음"
+    )
 
 
 # --- 오류 ---------------------------------------------------------------
